@@ -5,27 +5,33 @@ import re
 
 
 class Processor:
+    """
+    Responsible ONLY for AI work.
+    - Per-article summarization
+    - Digest overview generation
+    """
+
     def __init__(self):
         self.client = OpenRouterClient()
 
-    # -----------------------------------
-    # Article-level summarization
-    # -----------------------------------
-    def process_article(self, content: str) -> dict:
+    # --------------------------------------------------
+    # ARTICLE LEVEL SUMMARIZATION (RUN ONCE PER ARTICLE)
+    # --------------------------------------------------
+    def summarize_article(self, raw_text: str) -> dict:
         system_prompt = (
-            "You are an expert technology analyst. "
-            "Summarize the content clearly for a busy professional."
+            "You are a senior technology newsletter editor. "
+            "You write extremely concise summaries for email digests."
         )
 
         user_prompt = f"""
-CONTENT:
-{content}
+ARTICLE CONTENT:
+{raw_text}
 
 TASK:
 Return STRICT JSON with:
-- summary: 3–4 sentence summary
-- takeaways: list of 3 bullet points
-- topic: single word topic
+- summary: ONE or TWO sentences, max 40 words total
+- takeaways: list of EXACTLY 3 very short bullet points (5–7 words each)
+- topic: ONE lowercase word (ai, llm, mlops, startup, cloud, security, devtools)
 """
 
         try:
@@ -33,23 +39,34 @@ Return STRICT JSON with:
             return self._safe_parse(response)
 
         except Exception as e:
-            logger.error(f"AI processing failed: {e}")
+            logger.error(f"Article summarization failed: {e}")
             return {
                 "summary": "",
                 "takeaways": [],
-                "topic": "General",
+                "topic": "general",
             }
 
-    # -----------------------------------
-    # Digest overview
-    # -----------------------------------
+        # --------------------------------------------------
+
+    # BACKWARD COMPATIBILITY (CRITICAL)
+    # --------------------------------------------------
+    def process_article(self, raw_text: str) -> dict:
+        """
+        Compatibility wrapper.
+        Generator calls this method.
+        """
+        return self.summarize_article(raw_text)
+
+    # --------------------------------------------------
+    # DIGEST OVERVIEW (PER USER)
+    # --------------------------------------------------
     def generate_overview(self, articles, interests) -> str:
         titles = "\n".join(f"- {a.title}" for a in articles)
 
         prompt = f"""
 User interests: {", ".join(interests)}
 
-Articles:
+Articles selected:
 {titles}
 
 Write a short professional daily digest overview (3–4 lines).
@@ -64,28 +81,26 @@ Write a short professional daily digest overview (3–4 lines).
             logger.error(f"Overview generation failed: {e}")
             return ""
 
-    # -----------------------------------
-    # SAFE JSON PARSER (CRITICAL)
-    # -----------------------------------
+    # --------------------------------------------------
+    # SAFE JSON PARSER (NO LEAKS)
+    # --------------------------------------------------
     def _safe_parse(self, text: str) -> dict:
         if not text:
-            return {"summary": "", "takeaways": [], "topic": "General"}
+            return {"summary": "", "takeaways": [], "topic": "general"}
 
-        # Remove ```json fences if present
         cleaned = re.sub(r"```json|```", "", text).strip()
 
         try:
             data = json.loads(cleaned)
             return {
-                "summary": data.get("summary", ""),
+                "summary": data.get("summary", "").strip(),
                 "takeaways": data.get("takeaways", []),
-                "topic": data.get("topic", "General"),
+                "topic": data.get("topic", "general").lower(),
             }
 
         except Exception:
-            # Fallback: treat whole text as summary
             return {
                 "summary": cleaned,
                 "takeaways": [],
-                "topic": "General",
+                "topic": "general",
             }

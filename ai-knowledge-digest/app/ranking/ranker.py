@@ -1,49 +1,23 @@
-from datetime import datetime, timedelta
-from typing import List
-
 from app.database.models import Article, User
 from app.config.logging import logger
 
 
 class ArticleRanker:
-    """Rank articles for a user"""
-
-    def rank(self, articles: List[Article], user: User) -> List[Article]:
-        scored = []
+    def rank(self, articles: list[Article], user: User) -> list[Article]:
+        ranked = []
 
         for article in articles:
-            score = 0.0
+            score = 0
+            text = f"{article.title or ''} {article.content_md or ''}".lower()
 
-            # -----------------------------
-            # 1️⃣ Interest relevance
-            # -----------------------------
-            if article.topic and user.interests:
-                matches = sum(
-                    1
-                    for interest in user.interests
-                    if interest.lower() in article.topic.lower()
-                )
-                score += matches * 2.0
+            for interest in user.interests:
+                if interest.lower() in text:
+                    score += 1
 
-            # -----------------------------
-            # 2️⃣ Recency (last 7 days)
-            # -----------------------------
-            if article.published_at:
-                days_old = (datetime.utcnow() - article.published_at).days
-                if days_old <= 7:
-                    score += max(0, 7 - days_old) / 7
+            ranked.append((score, article))
 
-            # -----------------------------
-            # 3️⃣ Source reliability
-            # -----------------------------
-            if article.source and article.source.reliability_score:
-                score += article.source.reliability_score
+        ranked.sort(key=lambda x: x[0], reverse=True)
 
-            scored.append((score, article))
+        logger.info(f"Ranked {len(ranked)} articles for user {user.email}")
 
-        # Sort by score DESC
-        scored.sort(key=lambda x: x[0], reverse=True)
-
-        logger.info(f"Ranked {len(scored)} articles for user {user.email}")
-
-        return [article for _, article in scored]
+        return [article for _, article in ranked]

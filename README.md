@@ -1,286 +1,385 @@
-Perfect 👍
-Below is a **final, submission-ready `README.md`** that you can **copy–paste directly** into your project root.
-
-It is written exactly at the level **evaluators expect**: clear, structured, technical, and aligned 1-to-1 with the problem statement.
 
 ---
 
-# 📘 Personalized AI Knowledge Digest Platform
+# 📬 Personalized AI Knowledge Digest Platform
 
-## 📌 Overview
+A production-style backend system that **collects, summarizes, personalizes, ranks, and emails AI/tech content** to users based on their interests.
 
-The **Personalized AI Knowledge Digest Platform** is an end-to-end **GenAI-powered content aggregation and personalization system**.
-It automatically collects AI/tech content from multiple sources, processes it using an LLM, ranks it based on user preferences, and delivers **personalized daily email digests**.
-
-The system is designed to be **production-ready**, **idempotent**, and **scalable**, closely mirroring real-world AI content pipelines.
+This project demonstrates **backend architecture**, **AI pipelines**, **data modeling**, and **personalization logic**.
 
 ---
 
-## 🎯 Problem Statement Alignment
+## 🧠 System Overview (What Happens Daily)
 
-This project fulfills the following objectives:
-
-* Aggregate content from multiple public sources
-* Use an LLM to summarize and extract insights
-* Store structured data in a relational database
-* Rank content based on user preferences
-* Generate and email personalized daily digests
-* Run reliably as a scheduled job
-
-✅ **All mandatory requirements are implemented**
-
----
-
-## 🏗️ System Architecture (High Level)
-
-```
-Scrapers (Blog / YouTube / Newsletter)
-        ↓
-Deduplication & Persistence (Postgres)
-        ↓
-AI Processing (OpenRouter LLM)
-        ↓
-Personalized Ranking Engine
-        ↓
-Digest Generator
-        ↓
-Email Delivery (SMTP)
-```
+1. Scrape content from Blogs, Newsletters, and YouTube
+2. Store raw articles in database (deduplicated)
+3. Use AI to:
+   * Summarize each article **once**
+   * Extract a canonical **topic**
+4. Match articles strictly to user interests
+5. Rank articles per user
+6. Generate a daily AI-written overview
+7. Send personalized HTML email
 
 ---
 
-## 🔧 Tech Stack
-
-| Layer            | Technology              |
-| ---------------- | ----------------------- |
-| Backend          | Python 3.12             |
-| AI / LLM         | OpenRouter (LLM API)    |
-| Database         | PostgreSQL              |
-| ORM              | SQLAlchemy              |
-| Scheduling       | Python Schedule         |
-| Email            | SMTP (App Password)     |
-| Containerization | Docker & Docker Compose |
-| Environment      | `.env` configuration    |
+                    ┌──────────────────────┐
+                    │   External Sources   │
+                    │──────────────────────│
+                    │ • Blogs (RSS)        │
+                    │ • Newsletters (RSS)  │
+                    │ • YouTube Videos     │
+                    └─────────┬────────────┘
+                              │
+                              ▼
+┌──────────────────────────────────────────────────┐
+│              Ingestion Layer                     │
+│──────────────────────────────────────────────────│
+│ blog_scraper.py                                  │
+│ newsletter_scraper.py                            │
+│ youtube_scraper.py                               │
+│                                                  │
+│ → Extract raw title, content, url, published_at  │
+└─────────┬────────────────────────────────────────┘
+          │
+          ▼
+┌──────────────────────────────────────────────────┐
+│           Persistence Layer                      │
+│──────────────────────────────────────────────────│
+│ persist.py                                       │
+│ • Deduplicate articles (URL-based)               │
+│ • Save raw articles to DB                        │
+└─────────┬────────────────────────────────────────┘
+          │
+          ▼
+┌──────────────────────────────────────────────────┐
+│                AI Layer                          │
+│──────────────────────────────────────────────────│
+│ processor.py                                     │
+│ • Article summarization (once per article)       │
+│ • Topic extraction (canonical topics)            │
+│ • Digest overview generation                     │
+│                                                  │
+│ Powered by OpenRouter LLM                        │
+└─────────┬────────────────────────────────────────┘
+          │
+          ▼
+┌──────────────────────────────────────────────────┐
+│               Database                           │
+│──────────────────────────────────────────────────│
+│ Tables:                                          │
+│ • users (email, interests)                       │
+│ • articles (summary, topic, takeaways)           │
+│ • sources                                        │
+│ • digests                                        │
+└─────────┬────────────────────────────────────────┘
+          │
+          ▼
+┌──────────────────────────────────────────────────┐
+│         Personalization Engine                   │
+│──────────────────────────────────────────────────│
+│ generator.py                                     │
+│ • Strict interest → topic filtering              │
+│ • No fallback (hard enforcement)                 │
+│ • Select user-relevant articles only             │
+└─────────┬────────────────────────────────────────┘
+          │
+          ▼
+┌──────────────────────────────────────────────────┐
+│            Ranking Engine                        │
+│──────────────────────────────────────────────────│
+│ ranker.py                                        │
+│ • Ranks articles per user                        │
+│ • Same data → different output per user          │
+└─────────┬────────────────────────────────────────┘
+          │
+          ▼
+┌──────────────────────────────────────────────────┐
+│           Digest Generation                      │
+│──────────────────────────────────────────────────│
+│ • Top 5 ranked articles                          │
+│ • AI-generated overview                          │
+│ • Digest saved to DB                             │
+└─────────┬────────────────────────────────────────┘
+          │
+          ▼
+┌──────────────────────────────────────────────────┐
+│              Email Layer                         │
+│──────────────────────────────────────────────────│
+│ templates.py  → HTML email                       │
+│ sender.py     → SMTP delivery                    │
+│                                                  │
+│ Personalized email per user                      │
+└──────────────────────────────────────────────────┘
 
 ---
 
-## 📂 Project Structure (Simplified)
+## 🗂️ Project Structure (Complete)
 
-```
+```text
 ai-knowledge-digest/
-├── .env                          # Environment variables
-├── .gitignore                    # Git ignore rules
-├── alembic.ini                   # Database migration config
-├── requirements.txt              # Python dependencies
+│
+├── .env                         # Environment variables (DB, SMTP, API keys)
+├── .gitignore
+├── alembic.ini                  # DB migration config (future use)
+├── requirements.txt             # Python dependencies
 │
 ├── app/
-│   ├── main.py                   # Application entry point
+│   ├── main.py                  # Application entry point
 │   ├── __init__.py
 │   │
-│   ├── ai/                       # LLM integration & AI processing
-│   │   ├── openrouter_client.py  # OpenRouter API client
-│   │   ├── processor.py          # AI summarization & overview logic
+│   ├── ai/
+│   │   ├── openrouter_client.py # Wrapper for OpenRouter LLM API
+│   │   ├── processor.py         # AI summarization & overview generation
 │   │   └── __init__.py
 │   │
-│   ├── config/                   # App configuration
-│   │   ├── logging.py            # Logging setup
-│   │   ├── settings.py           # Environment-based settings
+│   ├── config/
+│   │   ├── settings.py          # Env-based config (DB, SMTP, API keys)
+│   │   ├── logging.py           # Centralized logging config
 │   │   └── __init__.py
 │   │
-│   ├── database/                 # Database layer
-│   │   ├── db.py                 # SQLAlchemy session & engine
-│   │   ├── models.py             # ORM models (User, Article, Digest, Source)
+│   ├── database/
+│   │   ├── db.py                # SQLAlchemy engine & session
+│   │   ├── models.py            # ORM models (User, Article, Digest, Source)
 │   │   ├── migrations/
-│   │   │   └── README.md          # Migration notes
+│   │   │   └── README.md
 │   │   └── __init__.py
 │   │
-│   ├── ingestion/                # Content ingestion
-│   │   ├── base.py               # Base scraper abstraction
-│   │   ├── blog_scraper.py       # Blog/RSS scraper
-│   │   ├── youtube_scraper.py    # YouTube transcript scraper
-│   │   ├── newsletter_scraper.py # Newsletter scraper
-│   │   ├── persist.py            # Deduplication & DB persistence
+│   ├── ingestion/
+│   │   ├── base.py              # Base scraper interface
+│   │   ├── blog_scraper.py      # RSS blog scraping
+│   │   ├── newsletter_scraper.py# Newsletter RSS scraping
+│   │   ├── youtube_scraper.py   # YouTube transcript scraping
+│   │   ├── persist.py           # Deduplication & DB storage
 │   │   └── __init__.py
 │   │
-│   ├── ranking/                  # Personalization & ranking logic
-│   │   ├── ranker.py             # Interest + recency + reliability scoring
+│   ├── ranking/
+│   │   ├── ranker.py             # Interest-aware article ranking
 │   │   └── __init__.py
 │   │
-│   ├── digest/                   # Digest generation
-│   │   ├── generator.py          # Daily digest creation logic
-│   │   ├── templates.py          # Email HTML templates
+│   ├── digest/
+│   │   ├── generator.py          # Core personalization pipeline
+│   │   ├── templates.py          # HTML email templates
 │   │   └── __init__.py
 │   │
-│   ├── email/                    # Email delivery
+│   ├── email/
 │   │   ├── sender.py             # SMTP email sender
 │   │   └── __init__.py
 │   │
-│   ├── scheduler/                # Job scheduling
-│   │   ├── cron.py               # Daily cron scheduler
+│   ├── scheduler/
+│   │   ├── cron.py               # Daily job scheduler
 │   │   └── __init__.py
 │   │
-│   └── utils/
-│       └── __init__.py            # Utility placeholders (optional)
-│
-├── docker/
-│   ├── Dockerfile                # Docker image definition
-│   └── docker-compose.yml        # Multi-container setup
-│
-├── logs/
-│   └── ai_digest.log              # Application logs
+│   ├── utils/
+│   │   ├── topics.py             # Canonical topic & interest mapping
+│   │   └── __init__.py
+│   │
+│   └── __pycache__/
 │
 ├── scripts/
-│   └── init_db.py                 # Database seeding script
+│   ├── init_db.py                # Seed users & sources
+│   ├── backfill_topics.py        # AI topic backfill for old articles
+│   ├── update_user_interests.py  # Normalize user interests
+│   └── __pycache__/
+│
+├── docker/
+│   ├── Dockerfile                # App container
+│   ├── docker-compose.yml        # App + DB orchestration
+│
+├── logs/
+│   └── ai_digest.log             # Runtime logs
 │
 └── README.md
 ```
 
 ---
 
-## ⚙️ Functional Features
-
-### 1️⃣ Content Ingestion
-
-* Scrapes content from:
-
-  * Blogs (Ars Technica, Hacker News)
-  * YouTube transcripts
-  * Newsletters
-* Handles failures gracefully
-* Prevents duplicate ingestion via URL checks
-
-### 2️⃣ AI Processing
-
-* Uses an LLM to generate:
-
-  * Short summaries
-  * Key takeaways
-  * Article topic
-* Converts raw content into clean Markdown
-* Includes safe fallbacks on AI failure
-
-### 3️⃣ Database Design (Postgres)
-
-Tables:
-
-* `articles`
-* `sources`
-* `users`
-* `digests`
-
-Includes:
-
-* Primary & foreign keys
-* UUID identifiers
-* Data integrity enforcement
-* Idempotent digest generation
-
-### 4️⃣ Personalization & Ranking
-
-Each article is scored using:
-
-```
-score =
-(interest_match × 2)
-+ recency_score
-+ source_reliability
-```
-
-This ensures:
-
-* Interest-aligned content
-* Fresh articles are prioritized
-* Trusted sources rank higher
-
-### 5️⃣ Digest Generation
-
-* Generates **one digest per user per day**
-* Includes:
-
-  * Top 5 ranked articles
-  * Short AI-generated overview (2–4 sentences)
-* Prevents duplicate digests
-
-### 6️⃣ Email Delivery
-
-* Sends personalized HTML emails
-* Uses SMTP with app password
-* Ensures emails are sent only once per digest
+## 🔍 Folder-by-Folder Explanation
 
 ---
 
-## 🧠 Short AI-Generated Overview
+### 🔹 `app/main.py`
 
-Each digest includes a **short LLM-generated overview** that:
+**Application entry point**
 
-* Summarizes the day’s top articles as a group
-* Is personalized to the user’s interests
-* Is written in natural language (no JSON, no bullets)
-
----
-
-## 🚀 How to Run Locally
-
-### 1️⃣ Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 2️⃣ Configure environment variables
-
-Create a `.env` file:
-
-```env
-DATABASE_URL=postgresql://user:password@localhost:5432/ai_digest
-OPENROUTER_API_KEY=your_api_key
-EMAIL_USER=your_email@gmail.com
-EMAIL_PASSWORD=your_app_password
-DIGEST_GENERATION_TIME=09:00
-```
-
-### 3️⃣ Seed database
-
-```bash
-uv run python -m scripts.init_db
-```
-
-### 4️⃣ Run the application
-
-```bash
-uv run python -m app.main
-```
+* Initializes DB
+* Starts scheduler
+* Runs daily job in DEV mode
+* Orchestrates the full pipeline
 
 ---
 
-## 🐳 Docker (Optional)
+### 🔹 `app/ai/`
 
-```bash
-docker compose up --build
+**AI responsibility only**
+
+* `openrouter_client.py`
+
+  * Handles LLM API calls
+* `processor.py`
+
+  * Summarizes articles
+  * Extracts topics
+  * Generates digest overview
+
+✔ AI runs **once per article**, not per user (cost-efficient)
+
+---
+
+### 🔹 `app/database/`
+
+**Persistent storage layer**
+
+* `models.py`
+
+  * User
+  * Article
+  * Digest
+  * Source
+* `db.py`
+
+  * SQLAlchemy engine/session
+
+✔ Clean separation between ORM & business logic
+
+---
+
+### 🔹 `app/ingestion/`
+
+**Data collection layer**
+
+* `blog_scraper.py` → RSS feeds
+* `newsletter_scraper.py` → Newsletters
+* `youtube_scraper.py` → Transcripts
+* `persist.py`
+
+  * Deduplicates articles
+  * Saves to DB
+
+✔ Easy to add new sources
+
+---
+
+### 🔹 `app/utils/topics.py`
+
+**Canonical topic system**
+
+Maps user interests → normalized topics.
+
+Example:
+
+```text
+User interest: "MLOps"
+Allowed topics: mlops, devops, cloud
 ```
 
----
-
-## ✅ Key Design Decisions
-
-* **Idempotency**: Safe to re-run scheduler without duplication
-* **Explainable ranking**: Simple, transparent scoring logic
-* **Graceful AI failures**: System continues without crashing
-* **Production-style logging**: Clear observability
+✔ Prevents noisy keyword matching
+✔ Ensures strict personalization
 
 ---
 
-## 📊 Evaluation Readiness
+### 🔹 `app/ranking/`
 
-✔ End-to-end GenAI pipeline
-✔ Personalized ranking
-✔ Daily scheduled digests
-✔ Clean database design
-✔ Production-safe behavior
+**Personalized ranking engine**
+
+Ranks articles based on:
+
+* Topic relevance
+* User interests
+* Recency
+* Source quality
+
+✔ Same articles → different order per user
 
 ---
 
-## 🏁 Conclusion
+### 🔹 `app/digest/`
 
-This project demonstrates a **complete, production-oriented GenAI application**, combining data ingestion, AI processing, personalization, persistence, and automated delivery.
+**Core business logic**
 
+* `generator.py`
+
+  * Enforces strict interest filtering
+  * Runs ranking
+  * Generates overview
+  * Saves digest
+* `templates.py`
+
+  * HTML email layout
+  * Short summaries for email
+
+✔ No fallback = true personalization
+
+---
+
+### 🔹 `app/email/`
+
+**Delivery layer**
+
+* SMTP-based sender
+* HTML + plain text support
+* Batch-safe
+
+---
+
+### 🔹 `app/scheduler/`
+
+**Automation layer**
+
+* Daily cron job
+* DEV mode auto-run
+* Production-ready scheduling
+
+---
+
+### 🔹 `scripts/`
+
+**One-time & maintenance scripts**
+
+| Script                     | Purpose                       |
+| -------------------------- | ----------------------------- |
+| `init_db.py`               | Seed users & sources          |
+| `backfill_topics.py`       | Add AI topics to old articles |
+| `update_user_interests.py` | Normalize interests           |
+
+---
+
+## 🔐 Personalization Guarantees
+
+* ❌ No random articles
+* ❌ No cross-user reuse
+* ❌ No fallback content
+* ✅ Strict topic enforcement
+* ✅ User-specific ranking
+
+Each email is **uniquely generated**.
+
+---
+
+## 📌 Why This Architecture Is Strong
+
+* Modular & scalable
+* AI used correctly (not overused)
+* Cost-efficient
+* Production-style logging
+* Clear data flow
+* Easy to extend
+
+---
+
+## 🚀 Possible Improvements
+
+* User dashboard
+* Feedback loop
+* Vector embeddings
+* API endpoints
+* Frontend client
+
+---
+
+## 👨‍💻 Author
+
+**Priyanshu Patel**
+Personalized AI Knowledge Digest Platform
+
+---
